@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: wp-frontend
+  name: wordpress
+  labels:
+    app: wp-frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: wp-frontend
+  template:
+    metadata:
+      name: wp-frontend
+      namespace: wp-frontend
+      labels:
+        app: wp-frontend
+    spec:
+      containers:
+      - name: wordpress-frontend
+        image: wordpress:6.4.3-apache
+        env:
+        - name: WORDPRESS_CONFIG_EXTRA
+          value: |
+            define('WP_AUTO_UPDATE_CORE', false);
+            define('AUTOMATIC_UPDATER_DISABLED', true);
+            define('DISALLOW_FILE_MODS', true);
+        - name: WORDPRESS_DB_HOST
+          value: database-svc.wp-database.svc.cluster.local
+        - name: WORDPRESS_DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: wp-database-user
+              key: username
+        - name: WORDPRESS_DB_NAME
+          valueFrom:
+            secretKeyRef:
+              name: wp-database
+              key: database
+        - name: WORDPRESS_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: wp-database-user
+              key: password
+        ports:
+        - containerPort: 80
+          name: http
+          protocol: TCP
+        volumeMounts:
+          - name: wp-data
+            mountPath: /var/www/html/wp-content/uploads
+        resources:
+          requests:
+            cpu: "0.2"
+            memory: 64Mi
+          limits:
+            cpu: "0.7"
+            memory: 128Mi
+      volumes:
+        - name: wp-data
+          persistentVolumeClaim:
+            claimName: wp-frontend-pvc

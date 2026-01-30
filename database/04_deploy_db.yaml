@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: database-app
+  namespace: wp-database
+  labels:
+    app: database
+spec:
+  serviceName: "wp-database"
+  replicas: 1
+  selector:
+    matchLabels:
+      app: database
+  template:
+    metadata:
+      name: database
+      namespace: wp-database
+      labels:
+        app: database
+    spec:
+      containers:
+      - name: database
+        image: mysql:8.0
+        imagePullPolicy: Always
+        args:
+          - "--require_secure_transport=OFF"
+        env:
+        - name: MYSQL_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: wp-database-root-secret
+              key: root-password
+        - name: MYSQL_DATABASE
+          valueFrom:
+            secretKeyRef:
+              name: wp-database
+              key: database
+        - name: MYSQL_USER
+          valueFrom:
+            secretKeyRef:
+              name: wp-database-user
+              key: username
+        - name: MYSQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: wp-database-user
+              key: password
+        ports:
+          - containerPort: 3306
+            protocol: TCP
+        resources:
+          requests:
+            cpu: "0.5"
+            memory: 256Mi
+          limits:
+            cpu: "1"
+            memory: 512Mi
+        volumeMounts:
+        - name: wp-database-storage
+          mountPath: /var/lib/mysql
+      volumes:
+      - name: wp-database-storage
+        persistentVolumeClaim:
+          claimName: pvc-database
